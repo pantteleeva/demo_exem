@@ -24,7 +24,20 @@ def load_goods():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("select products.id, products.name, category.name, production.name, unit.name, products.stock from products left join category on products.category_id = category.id ")
+            cursor.execute("""select products.id, products.name, category.name, production.name, products.stok, unit.name
+            from products 
+            left join category on products.category_id = category.id
+            left join production on products.production_id = production.id
+            left join unit on products.unit_id = unit.id""")
             return cursor.fetchall()
+    finally:
+        conn.close()
+
+def delete_goods(good_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("delete from products where id=%s", good_id)
+            conn.commit()
     finally:
         conn.close()
