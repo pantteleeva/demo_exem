@@ -16,7 +16,7 @@ def check_users(login, password):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT id_role FROM users WHERE login=%s AND password=%s", (login, password))
+            cursor.execute("SELECT id, id_role FROM users WHERE login=%s AND password=%s", (login, password))
             return cursor.fetchone()
     finally:
         conn.close()
@@ -92,6 +92,56 @@ def delete_goods(good_id):
     try:
         with conn.cursor() as cursor:
             cursor.execute("DELETE FROM products WHERE id=%s", (good_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+def create_order(user_id, product_id, price):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO orders (date, id_user, total_price) VALUES (CURDATE(), %s, %s)",
+                (user_id, price)
+            )
+            order_id = cursor.lastrowid
+            cursor.execute(
+                "INSERT INTO order_product (id_order, id_product, quantity, price_at_purchase) VALUES (%s, %s, 1, %s)",
+                (order_id, product_id, price)
+            )
+            cursor.execute(
+                "UPDATE products SET stok = stok - 1 WHERE id = %s AND stok > 0",
+                (product_id,)
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+def load_orders(user_id=None):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            sql = """
+                SELECT o.id, o.date, u.name, p.name, op.quantity, o.total_price
+                FROM orders o
+                JOIN users u ON o.id_user = u.id
+                JOIN order_product op ON op.id_order = o.id
+                JOIN products p ON op.id_product = p.id
+            """
+            if user_id:
+                cursor.execute(sql + " WHERE o.id_user = %s", (user_id,))
+            else:
+                cursor.execute(sql)
+            return cursor.fetchall()
+    finally:
+        conn.close()
+
+def delete_order(order_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("DELETE FROM order_product WHERE id_order = %s", (order_id,))
+            cursor.execute("DELETE FROM orders WHERE id = %s", (order_id,))
         conn.commit()
     finally:
         conn.close()

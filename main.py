@@ -4,6 +4,8 @@ import dbconnect
 from PySide6.QtWidgets import QApplication, QMainWindow
 from PySide6.QtGui import QStandardItemModel, QStandardItem
 
+from admin_order import Ui_MainWindow as adminOrder
+from user_order import Ui_MainWindow as userOrder
 from login_window import Ui_MainWindow as loginWindow
 from admin_window import Ui_MainWindow as adminWindow
 from user_window import Ui_MainWindow as userWindow
@@ -25,7 +27,9 @@ def login():
     if not user:
         return
 
-    global mainUi, mainWin
+    global mainUi, mainWin, role,user_id
+    role = user[0]
+    user_id = user[0]
 
     window.close()
     mainWin = QMainWindow()
@@ -33,14 +37,17 @@ def login():
     if user[0] == 1:
         mainUi = adminWindow()
         mainUi.setupUi(mainWin)
+
         mainUi.pushButton.clicked.connect(lambda: open_good(False))
         mainUi.pushButton_2.clicked.connect(lambda: open_good(True))
         mainUi.pushButton_3.clicked.connect(delete_good)
     else:
         mainUi = userWindow()
         mainUi.setupUi(mainWin)
+        mainUi.pushButton_6.clicked.connect(make_order)
 
     mainUi.pushButton_5.clicked.connect(logout)
+    mainUi.pushButton_4.clicked.connect(open_orders)
     set_table_goods()
     mainWin.show()
 
@@ -129,6 +136,81 @@ def delete_good():
     model = mainUi.tableView.model()
     good_id = model.item(row, 0).text()
     dbconnect.delete_goods(good_id)
+    model.removeRow(row)
+
+
+def open_orders():
+    global orderWin, orderUi
+    mainWin.close()
+    orderWin = QMainWindow()
+
+    if role == 1:
+        orderUi = adminOrder()
+        orderUi.setupUi(orderWin)
+        orderUi.pushButton_6.clicked.connect(remove_order)
+    else:
+        orderUi = userOrder()
+        orderUi.setupUi(orderWin)
+        orderUi.pushButton_6.clicked.connect(back_to_catalog)
+    orderUi.pushButton_4.clicked.connect(back_to_catalog)
+    orderUi.pushButton_5.clicked.connect(logout_orders)
+    set_table_orders()
+    orderWin.show()
+
+
+
+def back_to_catalog():
+    orderWin.close()
+    set_table_goods()
+    mainWin.show()
+
+
+def logout_orders():
+    orderWin.close()
+    ui.lineEdit.clear()
+    ui.lineEdit_2.clear()
+    window.show()
+
+
+
+
+def make_order():
+    row = mainUi.tableView.currentIndex().row()
+    if row < 0:
+        return
+
+    model = mainUi.tableView.model()
+    product_id = model.item(row, 0).text()
+    price = model.item(row, 5).text()
+    stok = int(model.item(row, 6).text())
+
+    if stok <= 0:
+        return
+
+    dbconnect.create_order(user_id, product_id, price)
+    set_table_goods()
+
+def set_table_orders():
+    orders = dbconnect.load_orders() if role == 1 else dbconnect.load_orders(user_id)
+    model = QStandardItemModel()
+    model.setHorizontalHeaderLabels(['ID', 'Дата', 'Покупатель', 'Товар', 'Кол-во', 'Сумма'])
+
+    for order in orders:
+        row = []
+        for value in order:
+            row.append(QStandardItem(str(value)))
+        model.appendRow(row)
+
+    orderUi.tableView.setModel(model)
+
+def remove_order():
+    row = orderUi.tableView.currentIndex().row()
+    if row < 0:
+        return
+
+    model = orderUi.tableView.model()
+    order_id = model.item(row, 0).text()
+    dbconnect.delete_order(order_id)
     model.removeRow(row)
 
 
